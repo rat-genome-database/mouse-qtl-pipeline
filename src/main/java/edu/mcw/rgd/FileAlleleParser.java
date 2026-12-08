@@ -57,7 +57,7 @@ public class FileAlleleParser extends FileParser {
         // symbols must have a suffix '_m' to differentiate them from rat/human qtls
         String symbol = columns[6] + "_m";
 
-        List<String> mpIdList = new ArrayList<String>( Arrays.asList(columns[13].split(",")) );
+        List<String> mpIdList = new ArrayList<>( Arrays.asList(columns[13].split(",")) );
 
         // look for existing qtl
         QtlData data = qtlDataMap.get(mgiId);
@@ -68,7 +68,7 @@ public class FileAlleleParser extends FileParser {
             data.setSymbol(symbol);
             data.setMpIdList(mpIdList);
 
-            List<String> pubMedIdList = new ArrayList<String>();
+            List<String> pubMedIdList = new ArrayList<>();
             // do not insert null pubmed ids
             if( pubMedId.trim().length()> 0 )
                 pubMedIdList.add(pubMedId);

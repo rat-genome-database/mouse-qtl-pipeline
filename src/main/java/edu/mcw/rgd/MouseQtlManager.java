@@ -26,15 +26,20 @@ public class MouseQtlManager {
 
     public static void main(String[] args) throws Exception {
 
-        DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
-        new XmlBeanDefinitionReader(bf).loadBeanDefinitions(new FileSystemResource("properties/AppConfigure.xml"));
-        MouseQtlManager loader = (MouseQtlManager) (bf.getBean("loader"));
+        Logger log = LogManager.getLogger("status");
+        long time0 = System.currentTimeMillis();
 
         try {
+            DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
+            new XmlBeanDefinitionReader(bf).loadBeanDefinitions(new FileSystemResource("properties/AppConfigure.xml"));
+            MouseQtlManager loader = (MouseQtlManager) (bf.getBean("loader"));
             loader.run();
+
+            log.info("=== OK === elapsed time: "+Utils.formatElapsedTime(time0, System.currentTimeMillis()));
         } catch( Exception e ) {
-            Utils.printStackTrace(e, loader.log);
-            throw new Exception(e);
+            Utils.printStackTrace(e, log);
+            log.error("=== FAILED === elapsed time: "+Utils.formatElapsedTime(time0, System.currentTimeMillis()));
+            System.exit(1);
         }
     }
 
@@ -60,7 +65,7 @@ public class MouseQtlManager {
 
         // parse allele file
         FileAlleleParser alleleParser = new FileAlleleParser();
-        Map<String, QtlData> qtlDataMap = new HashMap<String, QtlData>();
+        Map<String, QtlData> qtlDataMap = new HashMap<>();
         alleleParser.setQtlDataMap(qtlDataMap);
         int lineCount = alleleParser.parse(fileNameAllele);
         log.info("  "+fileNameAllele+": lines read "+Utils.formatThousands(lineCount));
@@ -113,16 +118,15 @@ public class MouseQtlManager {
         if( qtlDataLoader.getNewMpIdsAdded()>0 ) {
             log.info("new MP ids added: " + Utils.formatThousands(qtlDataLoader.getNewMpIdsAdded()));
         }
-        if( qtlDataLoader.getMpIdsUnknown()>0 ) {
-            log.info("MP ids not found in RGD: " + Utils.formatThousands(qtlDataLoader.getMpIdsUnknown()));
+        for( Map.Entry<String, Integer> entry: qtlDataLoader.getMpIdsNotInOntTerms().entrySet() ) {
+            log.warn("WARNING: MP TERM ACCESSION NOT FOUND IN ONT_TERMS TABLE: "+entry.getKey()
+                    +" -- "+Utils.formatThousands(entry.getValue())+" ANNOTATIONS SKIPPED");
         }
 
         memoryMonitor.stop();
         log.info(memoryMonitor.getSummary());
 
-        long tmEnd = System.currentTimeMillis();
-        log.info("=====   DONE   time elapsed "+ Utils.formatElapsedTime(tmStart, tmEnd));
-        logSummaryIntoRgdSpringLogger((tmEnd-tmStart)/1000, qtlDataMap.size());
+        logSummaryIntoRgdSpringLogger((System.currentTimeMillis()-tmStart)/1000, qtlDataMap.size());
     }
 
     void logSummaryIntoRgdSpringLogger(long timeToExecute, int qtlsProcessed) throws Exception {

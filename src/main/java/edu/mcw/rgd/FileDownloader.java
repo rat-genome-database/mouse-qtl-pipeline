@@ -1,8 +1,5 @@
 package edu.mcw.rgd;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 /**
  * @author KPulakanti
  * @since Jun 29, 2010
@@ -20,8 +17,6 @@ public class FileDownloader {
     private String fileCoordinateLocal;
 
     String dataDir = "data/"; // output data directory
-
-    Logger log = LogManager.getLogger("status");
 
     static public void main(String[] args) throws Exception {
         FileDownloader fd = new FileDownloader();
@@ -47,10 +42,7 @@ public class FileDownloader {
         downloader.setAppendDateStamp(true);
         downloader.setUseCompression(true);
 
-        String localFile = downloader.download();
-        log.info("Downloaded file "+filename);
-
-        return localFile;
+        return downloader.download();
     }
 
     // return full path to the current copy of allele file

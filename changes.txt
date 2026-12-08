@@ -1,3 +1,8 @@
+Dec 08, 2026
+  final message is "=== OK === elapsed time: ..." or "=== FAILED === elapsed time: ..."; dropped redundant "Downloaded file" lines
+  MP ids not found in ONT_TERMS no longer abort the run: their annotations are skipped and reported as warnings
+  updated dependencies
+
 May 27, 2026
   switched to FileDownloader2; dropped unused commons-net and apache httpclient deps; updated dependencies
 

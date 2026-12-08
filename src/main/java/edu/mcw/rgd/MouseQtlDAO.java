@@ -116,8 +116,13 @@ public class MouseQtlDAO {
         return xdbIdDAO.getXdbIds(filter);
 
     }
-    public Term getTerm( String termAcc) throws Exception{
-        return ontologyDAO.getTerm(termAcc);
+    /**
+     * get ontology term from ONT_TERMS table
+     * @param termAcc term accession id
+     * @return Term object, or null if there is no such term in ONT_TERMS table
+     */
+    public Term getTermByAccId(String termAcc) throws Exception {
+        return ontologyDAO.getTermByAccId(termAcc);
     }
 
     /**
