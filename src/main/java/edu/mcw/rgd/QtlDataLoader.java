@@ -7,6 +7,8 @@ import edu.mcw.rgd.datamodel.XdbId;
 import edu.mcw.rgd.datamodel.ontology.Annotation;
 import edu.mcw.rgd.datamodel.ontologyx.Term;
 import edu.mcw.rgd.process.sync.MapDataSyncer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -46,7 +48,13 @@ public class QtlDataLoader {
     int newPmIdsAdded = 0; // count of new PubMed ids added to RGD
     int mpIdsProcessed = 0; // count of MP: ids processed by the pipeline
     int newMpIdsAdded = 0; // count of new MP: ids added to RGD
-    int mpIdsUnknown = 0; // count of MP: ids unknown in RGD
+
+    // MP terms from ONT_TERMS table, by term accession id (null value: accession not found in ONT_TERMS)
+    private final Map<String, Term> mpTermCache = new HashMap<>();
+    // MP term accessions not found in ONT_TERMS table, with count of annotations skipped
+    private final Map<String, Integer> mpIdsNotInOntTerms = new TreeMap<>();
+
+    Logger log = LogManager.getLogger("status");
 
     // notes for current record
     SimpleDateFormat sdf = new SimpleDateFormat("MM/dd/yyyy HH:mm:ss");
@@ -299,18 +307,28 @@ public class QtlDataLoader {
         //If it appears same in the table,then do nothing(or do not add any row)
 
         // check every MP id
-        for (String mpId : data.getMpIdList()) {
+        for (String rawMpId : data.getMpIdList()) {
 
             // skip empty mp ids
-            if( mpId.trim().length()==0 )
+            String mpId = rawMpId.trim();
+            if( mpId.isEmpty() )
                 continue;
 
             this.mpIdsProcessed++;
+
+            // MP term must be in ONT_TERMS table; otherwise the annotation is skipped
+            Term term = getMpTerm(mpId);
+            if( term==null ) {
+                mpIdsNotInOntTerms.merge(mpId, 1, Integer::sum);
+                log.debug("MP TERM "+mpId+" NOT FOUND IN ONT_TERMS -- ANNOTATION SKIPPED FOR QTL "+data.getSymbol()+" ("+data.getMgiId()+")");
+                continue;
+            }
 
             Annotation anno = new Annotation();
             anno.setAnnotatedObjectRgdId(qtl.getRgdId());
             anno.setEvidence(getEvidenceCode());
             anno.setTermAcc(mpId);
+            anno.setTerm(term.getTerm());
             anno.setCreatedBy(getCreatedBy());
             anno.setLastModifiedBy(getCreatedBy());
             anno.setXrefSource(data.getPubMedIdsAsString());
@@ -322,15 +340,6 @@ public class QtlDataLoader {
             anno.setDataSrc(getDataSrc());
             anno.setAnnotatedObjectRgdId(qtl.getRgdId());
             anno.setNotes("Created by mouse qtl pipeline");
-
-            Term term = mouseQtlDAO.getTerm(anno.getTermAcc());
-            if (term != null) {
-                anno.setTerm(term.getTerm());
-            }
-            else {
-                // unexpected: there is no such term in RGD -- annotation cannot be created
-                this.mpIdsUnknown++;
-            }
 
             Annotation a = mouseQtlDAO.getPhenotypeIds(anno);
             if( a==null ) {
@@ -345,6 +354,16 @@ public class QtlDataLoader {
                 mouseQtlDAO.updatePhenotypeAnnotLastModifiedDate(a.getKey());
             }
         }
+    }
+
+    // get MP term from ONT_TERMS table (cached, including misses); null if not found
+    Term getMpTerm(String mpId) throws Exception {
+        if( mpTermCache.containsKey(mpId) ) {
+            return mpTermCache.get(mpId);
+        }
+        Term term = mouseQtlDAO.getTermByAccId(mpId);
+        mpTermCache.put(mpId, term);
+        return term;
     }
 
     // if the qtl size is less then 10000 bp, adjust it so it will be set to avg qtl size
@@ -438,12 +457,8 @@ public class QtlDataLoader {
         this.newMpIdsAdded = newMpIdsAdded;
     }
 
-    public int getMpIdsUnknown() {
-        return mpIdsUnknown;
-    }
-
-    public void setMpIdsUnknown(int mpIdsUnknown) {
-        this.mpIdsUnknown = mpIdsUnknown;
+    public Map<String, Integer> getMpIdsNotInOntTerms() {
+        return mpIdsNotInOntTerms;
     }
 
     public int getUpdatedQtlCount() {
